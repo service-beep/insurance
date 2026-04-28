@@ -62,6 +62,11 @@ interface InsuredDetail {
   idNumber: string
   birthday: string | null
   address: string | null
+  phone: string | null
+  email: string | null
+  storeOrderNo: string | null
+  hasInsuranceCert: number
+  hasLine: number
   organizationId: string | null
   organizationName: string | null
   status: string
@@ -276,6 +281,18 @@ export default function InsuredDetailPage() {
               <p className="mt-1 font-medium">{insured.address || "-"}</p>
             </div>
             <div>
+              <span className="text-muted-foreground">電話</span>
+              <p className="mt-1 font-medium">{insured.phone || "-"}</p>
+            </div>
+            <div>
+              <span className="text-muted-foreground">Email</span>
+              <p className="mt-1 font-medium">{insured.email || "-"}</p>
+            </div>
+            <div>
+              <span className="text-muted-foreground">商店訂單編號</span>
+              <p className="mt-1 font-medium">{insured.storeOrderNo || "-"}</p>
+            </div>
+            <div>
               <span className="text-muted-foreground">所屬單位</span>
               <p className="mt-1 font-medium">{insured.organizationName || "-"}</p>
             </div>
@@ -287,6 +304,15 @@ export default function InsuredDetailPage() {
               <span className="text-muted-foreground">建立日期</span>
               <p className="mt-1 font-medium">{formatDate(insured.createdAt)}</p>
             </div>
+          </div>
+          <Separator className="my-4" />
+          <div className="flex flex-wrap gap-3 text-sm">
+            <Badge variant={insured.hasInsuranceCert === 1 ? "default" : "outline"}>
+              {insured.hasInsuranceCert === 1 ? "✓ 已收到加保證明單" : "未收到加保證明單"}
+            </Badge>
+            <Badge variant={insured.hasLine === 1 ? "default" : "outline"}>
+              {insured.hasLine === 1 ? "✓ 已加 LINE" : "未加 LINE"}
+            </Badge>
           </div>
           {insured.notes && (
             <>

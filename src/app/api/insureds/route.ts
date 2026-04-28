@@ -63,6 +63,11 @@ export async function GET(request: NextRequest) {
         birthday: schema.insureds.birthday,
         birthdayOriginal: schema.insureds.birthdayOriginal,
         address: schema.insureds.address,
+        phone: schema.insureds.phone,
+        email: schema.insureds.email,
+        storeOrderNo: schema.insureds.storeOrderNo,
+        hasInsuranceCert: schema.insureds.hasInsuranceCert,
+        hasLine: schema.insureds.hasLine,
         organizationId: schema.insureds.organizationId,
         organizationName: schema.organizations.name,
         status: schema.insureds.status,
@@ -90,7 +95,10 @@ export async function GET(request: NextRequest) {
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { name, idNumber, birthday, birthdayOriginal, address, organizationId, serialNo, notes } = body;
+    const {
+      name, idNumber, birthday, birthdayOriginal, address, organizationId, serialNo, notes,
+      phone, email, storeOrderNo, hasInsuranceCert, hasLine,
+    } = body;
 
     if (!name || !idNumber) {
       return NextResponse.json({ error: "姓名與身分證字號為必填" }, { status: 400 });
@@ -109,6 +117,11 @@ export async function POST(request: NextRequest) {
         birthday: birthday || null,
         birthdayOriginal: birthdayOriginal || null,
         address: address || null,
+        phone: phone || null,
+        email: email || null,
+        storeOrderNo: storeOrderNo || null,
+        hasInsuranceCert: hasInsuranceCert ? 1 : 0,
+        hasLine: hasLine ? 1 : 0,
         organizationId: organizationId || null,
         status: "待繳費",
         uploadToken,

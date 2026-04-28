@@ -4,19 +4,32 @@ import { eq, and, sql } from "drizzle-orm";
 import ExcelJS from "exceljs";
 import { isLeapYear } from "@/lib/premium";
 
-// GET /api/settlements/export?policyYear=2025-2026
+// GET /api/settlements/export
+// Optional filters: policyYear, fromDate, toDate, fromSerial, toSerial
 // 匯出富邦請款明細 Excel（格式對齊富邦投保清冊範本）
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const policyYear = searchParams.get("policyYear") || "2025-2026";
+    const fromDate = searchParams.get("fromDate");
+    const toDate = searchParams.get("toDate");
+    const fromSerial = searchParams.get("fromSerial");
+    const toSerial = searchParams.get("toSerial");
 
     const [startYear] = policyYear.split("-").map(Number);
-    const yearStart = `${startYear}-01-23`;
-    const yearEnd = `${startYear + 1}-01-23`;
+    const defaultStart = `${startYear}-01-23`;
+    const defaultEnd = `${startYear + 1}-01-23`;
     const daysInYear = isLeapYear(startYear) ? 366 : 365;
 
-    // Get all policies for the year with insured details
+    const yearStart = fromDate || defaultStart;
+    // Treat toDate as inclusive
+    const yearEnd = toDate
+      ? new Date(new Date(toDate).getTime() + 86400000).toISOString().split("T")[0]
+      : defaultEnd;
+    const fromSerialNum = fromSerial ? parseInt(fromSerial, 10) : null;
+    const toSerialNum = toSerial ? parseInt(toSerial, 10) : null;
+
+    // Get all policies in the window with insured details
     const allPolicies = await db
       .select({
         action: schema.policies.action,
@@ -36,7 +49,9 @@ export async function GET(request: NextRequest) {
       .where(
         and(
           sql`${schema.policies.effectiveDate} >= ${yearStart}`,
-          sql`${schema.policies.effectiveDate} < ${yearEnd}`
+          sql`${schema.policies.effectiveDate} < ${yearEnd}`,
+          ...(fromSerialNum !== null ? [sql`${schema.insureds.serialNo} >= ${fromSerialNum}`] : []),
+          ...(toSerialNum !== null ? [sql`${schema.insureds.serialNo} <= ${toSerialNum}`] : []),
         )
       )
       .orderBy(schema.policies.effectiveDate);
@@ -141,9 +156,14 @@ export async function GET(request: NextRequest) {
       rowNum++;
     }
 
-    // Generate buffer
+    // Generate buffer with filter-aware filename
     const buffer = await workbook.xlsx.writeBuffer();
-    const filename = encodeURIComponent(`愛長照_投保清冊_${policyYear}_結算明細.xlsx`);
+    const filterTag = fromDate || toDate
+      ? `_${fromDate || "起"}~${toDate || "迄"}`
+      : fromSerialNum !== null || toSerialNum !== null
+        ? `_序號${fromSerialNum ?? "起"}-${toSerialNum ?? "迄"}`
+        : "";
+    const filename = encodeURIComponent(`愛長照_投保清冊_${policyYear}${filterTag}_結算明細.xlsx`);
 
     return new NextResponse(buffer, {
       headers: {

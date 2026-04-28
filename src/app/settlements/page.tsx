@@ -37,6 +37,12 @@ interface Settlement {
 
 interface CalcResult {
   policyYear: string
+  filters?: {
+    fromDate: string | null
+    toDate: string | null
+    fromSerial: number | null
+    toSerial: number | null
+  }
   summary: {
     totalInsureds: number
     totalAddPolicies: number
@@ -85,6 +91,25 @@ export default function SettlementsPage() {
   const [settlementType, setSettlementType] = useState("頭款")
   const [creating, setCreating] = useState(false)
 
+  // Optional filters for calculate / export
+  const [filterMode, setFilterMode] = useState<"none" | "date" | "serial">("none")
+  const [fromDate, setFromDate] = useState("")
+  const [toDate, setToDate] = useState("")
+  const [fromSerial, setFromSerial] = useState("")
+  const [toSerial, setToSerial] = useState("")
+
+  const buildFilterParams = () => {
+    const params = new URLSearchParams({ policyYear })
+    if (filterMode === "date") {
+      if (fromDate) params.set("fromDate", fromDate)
+      if (toDate) params.set("toDate", toDate)
+    } else if (filterMode === "serial") {
+      if (fromSerial) params.set("fromSerial", fromSerial)
+      if (toSerial) params.set("toSerial", toSerial)
+    }
+    return params
+  }
+
   const fetchSettlements = useCallback(async () => {
     try {
       const res = await fetch("/api/settlements")
@@ -102,7 +127,7 @@ export default function SettlementsPage() {
   const handleCalculate = async () => {
     setCalcLoading(true)
     try {
-      const res = await fetch(`/api/settlements/calculate?policyYear=${policyYear}`)
+      const res = await fetch(`/api/settlements/calculate?${buildFilterParams()}`)
       if (!res.ok) throw new Error()
       setCalcResult(await res.json())
     } catch {
@@ -153,7 +178,7 @@ export default function SettlementsPage() {
   }
 
   const handleExport = () => {
-    window.open(`/api/settlements/export?policyYear=${policyYear}`, "_blank")
+    window.open(`/api/settlements/export?${buildFilterParams()}`, "_blank")
   }
 
   // Summary calculations
@@ -192,7 +217,7 @@ export default function SettlementsPage() {
           </CardTitle>
         </CardHeader>
         <CardContent>
-          <div className="flex items-end gap-4">
+          <div className="flex flex-wrap items-end gap-4">
             <div className="grid gap-2">
               <Label>保險年度</Label>
               <Select value={policyYear} onValueChange={(val) => setPolicyYear(val ?? "2025-2026")}>
@@ -206,11 +231,73 @@ export default function SettlementsPage() {
                 </SelectContent>
               </Select>
             </div>
+            <div className="grid gap-2">
+              <Label>篩選方式</Label>
+              <Select value={filterMode} onValueChange={(val) => setFilterMode((val ?? "none") as typeof filterMode)}>
+                <SelectTrigger className="w-[180px]">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="none">整個年度</SelectItem>
+                  <SelectItem value="date">日期範圍</SelectItem>
+                  <SelectItem value="serial">保戶序號範圍</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            {filterMode === "date" && (
+              <>
+                <div className="grid gap-2">
+                  <Label>起始日</Label>
+                  <Input
+                    type="date"
+                    value={fromDate}
+                    onChange={(e) => setFromDate(e.target.value)}
+                    className="w-[160px]"
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label>結束日</Label>
+                  <Input
+                    type="date"
+                    value={toDate}
+                    onChange={(e) => setToDate(e.target.value)}
+                    className="w-[160px]"
+                  />
+                </div>
+              </>
+            )}
+            {filterMode === "serial" && (
+              <>
+                <div className="grid gap-2">
+                  <Label>序號從</Label>
+                  <Input
+                    type="number"
+                    value={fromSerial}
+                    onChange={(e) => setFromSerial(e.target.value)}
+                    placeholder="例：1"
+                    className="w-[120px]"
+                  />
+                </div>
+                <div className="grid gap-2">
+                  <Label>序號到</Label>
+                  <Input
+                    type="number"
+                    value={toSerial}
+                    onChange={(e) => setToSerial(e.target.value)}
+                    placeholder="例：50"
+                    className="w-[120px]"
+                  />
+                </div>
+              </>
+            )}
             <Button onClick={handleCalculate} disabled={calcLoading}>
               <Calculator className="size-4 mr-1" />
               {calcLoading ? "計算中..." : "計算結算金額"}
             </Button>
           </div>
+          <p className="text-xs text-muted-foreground mt-2">
+            提示：「日期範圍」依保單生效日篩選；「保戶序號」依被保險人 serial_no 範圍篩選；兩者皆會套用到計算與匯出。
+          </p>
 
           {/* Calculation Results */}
           {calcResult && (

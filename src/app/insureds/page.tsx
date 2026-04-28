@@ -6,6 +6,7 @@ import { Button, buttonVariants } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Badge } from "@/components/ui/badge"
+import { Checkbox } from "@/components/ui/checkbox"
 import { Textarea } from "@/components/ui/textarea"
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
@@ -26,6 +27,11 @@ interface Insured {
   idNumber: string
   birthday: string | null
   address: string | null
+  phone: string | null
+  email: string | null
+  storeOrderNo: string | null
+  hasInsuranceCert: number
+  hasLine: number
   organizationId: string | null
   organizationName: string | null
   status: string
@@ -58,6 +64,11 @@ const emptyForm = {
   idNumber: "",
   birthday: "",
   address: "",
+  phone: "",
+  email: "",
+  storeOrderNo: "",
+  hasInsuranceCert: false,
+  hasLine: false,
   organizationId: "",
   notes: "",
 }
@@ -144,6 +155,11 @@ export default function InsuredsPage() {
       idNumber: ins.idNumber,
       birthday: ins.birthday ?? "",
       address: ins.address ?? "",
+      phone: ins.phone ?? "",
+      email: ins.email ?? "",
+      storeOrderNo: ins.storeOrderNo ?? "",
+      hasInsuranceCert: ins.hasInsuranceCert === 1,
+      hasLine: ins.hasLine === 1,
       organizationId: ins.organizationId ?? "",
       notes: ins.notes ?? "",
     })
@@ -204,7 +220,7 @@ export default function InsuredsPage() {
     }
   }
 
-  const updateField = (field: string, value: string) => {
+  const updateField = (field: string, value: string | boolean) => {
     setForm((prev) => ({ ...prev, [field]: value }))
   }
 
@@ -409,6 +425,49 @@ export default function InsuredsPage() {
                 onChange={(e) => updateField("address", e.target.value)}
                 placeholder="請輸入地址"
               />
+            </div>
+            <div className="grid grid-cols-2 gap-4">
+              <div className="grid gap-2">
+                <Label>電話</Label>
+                <Input
+                  value={form.phone}
+                  onChange={(e) => updateField("phone", e.target.value)}
+                  placeholder="0912-345-678"
+                />
+              </div>
+              <div className="grid gap-2">
+                <Label>Email</Label>
+                <Input
+                  type="email"
+                  value={form.email}
+                  onChange={(e) => updateField("email", e.target.value)}
+                  placeholder="example@mail.com"
+                />
+              </div>
+            </div>
+            <div className="grid gap-2">
+              <Label>商店訂單編號</Label>
+              <Input
+                value={form.storeOrderNo}
+                onChange={(e) => updateField("storeOrderNo", e.target.value)}
+                placeholder="例：202604280001"
+              />
+            </div>
+            <div className="flex items-center gap-6">
+              <label className="flex items-center gap-2 text-sm cursor-pointer">
+                <Checkbox
+                  checked={form.hasInsuranceCert}
+                  onCheckedChange={(v) => updateField("hasInsuranceCert", v === true)}
+                />
+                <span>已收到加保證明單</span>
+              </label>
+              <label className="flex items-center gap-2 text-sm cursor-pointer">
+                <Checkbox
+                  checked={form.hasLine}
+                  onCheckedChange={(v) => updateField("hasLine", v === true)}
+                />
+                <span>已加 LINE</span>
+              </label>
             </div>
             <div className="grid gap-2">
               <Label>備註</Label>

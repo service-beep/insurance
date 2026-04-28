@@ -3,26 +3,44 @@ import { db, schema } from "@/db";
 import { eq, and, sql } from "drizzle-orm";
 import { calculatePaymentDueDate } from "@/lib/premium";
 
-// GET /api/settlements/calculate?policyYear=2025-2026&organizationId=xxx
-// Auto-calculate settlement from real policy data
+// GET /api/settlements/calculate
+// Optional filters: policyYear, organizationId, fromDate, toDate, fromSerial, toSerial
+// - policyYear (e.g. "2025-2026") sets default date window when fromDate/toDate not given
+// - fromDate/toDate (yyyy-mm-dd) override the date window — used by 日期範圍 filter
+// - fromSerial/toSerial (integer) restrict by insureds.serial_no — used by 保戶序號 filter
 export async function GET(request: NextRequest) {
   try {
     const { searchParams } = new URL(request.url);
     const policyYear = searchParams.get("policyYear") || "2025-2026";
     const organizationId = searchParams.get("organizationId");
+    const fromDate = searchParams.get("fromDate");
+    const toDate = searchParams.get("toDate");
+    const fromSerial = searchParams.get("fromSerial");
+    const toSerial = searchParams.get("toSerial");
 
-    // Parse year range
+    // Parse year range as default window
     const [startYear] = policyYear.split("-").map(Number);
-    const yearStart = `${startYear}-01-23`;
-    const yearEnd = `${startYear + 1}-01-23`;
+    const defaultStart = `${startYear}-01-23`;
+    const defaultEnd = `${startYear + 1}-01-23`;
 
-    // Build query conditions for policies within this year
+    // Effective date window: fromDate/toDate override defaults if provided
+    const yearStart = fromDate || defaultStart;
+    // Treat toDate as inclusive: filter `effectiveDate < toDate+1day`
+    const yearEnd = toDate
+      ? new Date(new Date(toDate).getTime() + 86400000).toISOString().split("T")[0]
+      : defaultEnd;
+
+    const fromSerialNum = fromSerial ? parseInt(fromSerial, 10) : null;
+    const toSerialNum = toSerial ? parseInt(toSerial, 10) : null;
+
+    // Build query conditions for policies within this date window
     // Get all add policies
     const addPolicies = await db
       .select({
         insuredId: schema.policies.insuredId,
         insuredName: schema.insureds.name,
         idNumber: schema.insureds.idNumber,
+        serialNo: schema.insureds.serialNo,
         organizationId: schema.insureds.organizationId,
         organizationName: schema.organizations.name,
         effectiveDate: schema.policies.effectiveDate,
@@ -38,7 +56,9 @@ export async function GET(request: NextRequest) {
           eq(schema.policies.action, "加保"),
           sql`${schema.policies.effectiveDate} >= ${yearStart}`,
           sql`${schema.policies.effectiveDate} < ${yearEnd}`,
-          ...(organizationId ? [eq(schema.insureds.organizationId, organizationId)] : [])
+          ...(organizationId ? [eq(schema.insureds.organizationId, organizationId)] : []),
+          ...(fromSerialNum !== null ? [sql`${schema.insureds.serialNo} >= ${fromSerialNum}`] : []),
+          ...(toSerialNum !== null ? [sql`${schema.insureds.serialNo} <= ${toSerialNum}`] : []),
         )
       );
 
@@ -47,6 +67,7 @@ export async function GET(request: NextRequest) {
       .select({
         insuredId: schema.policies.insuredId,
         insuredName: schema.insureds.name,
+        serialNo: schema.insureds.serialNo,
         organizationId: schema.insureds.organizationId,
         organizationName: schema.organizations.name,
         effectiveDate: schema.policies.effectiveDate,
@@ -61,7 +82,9 @@ export async function GET(request: NextRequest) {
           eq(schema.policies.action, "退保"),
           sql`${schema.policies.effectiveDate} >= ${yearStart}`,
           sql`${schema.policies.effectiveDate} < ${yearEnd}`,
-          ...(organizationId ? [eq(schema.insureds.organizationId, organizationId)] : [])
+          ...(organizationId ? [eq(schema.insureds.organizationId, organizationId)] : []),
+          ...(fromSerialNum !== null ? [sql`${schema.insureds.serialNo} >= ${fromSerialNum}`] : []),
+          ...(toSerialNum !== null ? [sql`${schema.insureds.serialNo} <= ${toSerialNum}`] : []),
         )
       );
 
@@ -142,6 +165,12 @@ export async function GET(request: NextRequest) {
       policyYear,
       yearStart,
       yearEnd,
+      filters: {
+        fromDate: fromDate || null,
+        toDate: toDate || null,
+        fromSerial: fromSerialNum,
+        toSerial: toSerialNum,
+      },
       summary: {
         totalInsureds: uniqueInsureds.size,
         totalAddPolicies: addPolicies.length,

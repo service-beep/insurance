@@ -22,6 +22,11 @@ export const insureds = sqliteTable("insureds", {
   birthday: text("birthday"),
   birthdayOriginal: text("birthday_original"), // 保留原始格式
   address: text("address"),
+  phone: text("phone"),
+  email: text("email"),
+  storeOrderNo: text("store_order_no"), // 商店訂單編號
+  hasInsuranceCert: integer("has_insurance_cert").notNull().default(0), // 加保證明單
+  hasLine: integer("has_line").notNull().default(0), // 有無加 LINE
   organizationId: text("organization_id").references(() => organizations.id),
   status: text("status").notNull().default("待繳費"),
   // 狀態：待繳費 / 已繳費待交件 / 已交件待審核 / 待加保 / 已生效 / 已退保
@@ -98,6 +103,17 @@ export const creditTransactions = sqliteTable("credit_transactions", {
   amount: integer("amount").notNull(),
   balanceAfter: integer("balance_after").notNull(),
   notes: text("notes"),
+  createdAt: text("created_at").notNull(),
+});
+
+// 單位資料異動紀錄（姓名、地址、聯絡人等欄位變更）
+export const organizationChanges = sqliteTable("organization_changes", {
+  id: text("id").primaryKey(),
+  organizationId: text("organization_id").notNull().references(() => organizations.id),
+  field: text("field").notNull(), // name / address / contact_name / contact_phone / contact_line / notes
+  oldValue: text("old_value"),
+  newValue: text("new_value"),
+  changedBy: text("changed_by"),
   createdAt: text("created_at").notNull(),
 });
 

@@ -23,12 +23,15 @@ interface Insured {
   createdAt: string
 }
 
-interface CreditTransaction {
+interface AuditEntry {
   id: string
-  type: string
-  amount: number
-  balanceAfter: number
-  notes: string | null
+  kind: "field" | "credit"
+  title: string
+  oldValue?: string | null
+  newValue?: string | null
+  amount?: number
+  balanceAfter?: number
+  notes?: string | null
   createdAt: string
 }
 
@@ -63,7 +66,7 @@ export default function OrganizationDetailPage() {
   const router = useRouter()
   const id = params.id as string
   const [org, setOrg] = useState<OrgDetail | null>(null)
-  const [creditTxns, setCreditTxns] = useState<CreditTransaction[]>([])
+  const [auditEntries, setAuditEntries] = useState<AuditEntry[]>([])
   const [loading, setLoading] = useState(true)
 
   useEffect(() => {
@@ -74,16 +77,8 @@ export default function OrganizationDetailPage() {
         const data = await res.json()
         setOrg(data)
 
-        // Try fetching credit transactions
-        try {
-          const txnRes = await fetch(`/api/organizations/${id}/credits`)
-          if (txnRes.ok) {
-            const txnData = await txnRes.json()
-            setCreditTxns(txnData)
-          }
-        } catch {
-          // API may not exist yet
-        }
+        const auditRes = await fetch(`/api/organizations/${id}/audit`)
+        if (auditRes.ok) setAuditEntries(await auditRes.json())
       } catch {
         toast.error("無法載入單位資料")
       } finally {
@@ -168,7 +163,7 @@ export default function OrganizationDetailPage() {
       <Tabs defaultValue={0}>
         <TabsList>
           <TabsTrigger value={0}>照服員清單 ({org.insureds.length})</TabsTrigger>
-          <TabsTrigger value={1}>額度異動紀錄</TabsTrigger>
+          <TabsTrigger value={1}>異動紀錄 ({auditEntries.length})</TabsTrigger>
         </TabsList>
 
         <TabsContent value={0}>
@@ -209,36 +204,51 @@ export default function OrganizationDetailPage() {
         </TabsContent>
 
         <TabsContent value={1}>
-          {creditTxns.length === 0 ? (
+          {auditEntries.length === 0 ? (
             <div className="py-8 text-center text-muted-foreground">
-              尚無額度異動紀錄
+              尚無異動紀錄
             </div>
           ) : (
             <div className="rounded-lg border bg-white">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>異動類型</TableHead>
-                    <TableHead className="text-right">金額</TableHead>
-                    <TableHead className="text-right">異動後餘額</TableHead>
-                    <TableHead>備註</TableHead>
+                    <TableHead>類別</TableHead>
+                    <TableHead>項目</TableHead>
+                    <TableHead>變更內容</TableHead>
+                    <TableHead>備註 / 餘額</TableHead>
                     <TableHead>日期</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {creditTxns.map((txn) => (
-                    <TableRow key={txn.id}>
+                  {auditEntries.map((entry) => (
+                    <TableRow key={entry.id}>
                       <TableCell>
-                        <Badge variant={txn.type === "額度增加" ? "default" : "secondary"}>
-                          {txn.type}
+                        <Badge variant={entry.kind === "credit" ? "secondary" : "outline"}>
+                          {entry.kind === "credit" ? "額度" : "資料"}
                         </Badge>
                       </TableCell>
-                      <TableCell className="text-right">
-                        {txn.type === "額度增加" ? "+" : "-"}{txn.amount.toLocaleString()} 元
+                      <TableCell className="font-medium">{entry.title}</TableCell>
+                      <TableCell>
+                        {entry.kind === "field" ? (
+                          <span className="text-sm">
+                            <span className="text-muted-foreground line-through">{entry.oldValue ?? "（空）"}</span>
+                            <span className="mx-1">→</span>
+                            <span>{entry.newValue ?? "（空）"}</span>
+                          </span>
+                        ) : (
+                          <span className="text-sm font-medium">
+                            {entry.title === "額度增加" ? "+" : "-"}
+                            {entry.amount?.toLocaleString()} 元
+                          </span>
+                        )}
                       </TableCell>
-                      <TableCell className="text-right">{txn.balanceAfter.toLocaleString()} 元</TableCell>
-                      <TableCell>{txn.notes || "-"}</TableCell>
-                      <TableCell>{formatDate(txn.createdAt)}</TableCell>
+                      <TableCell className="text-sm text-muted-foreground">
+                        {entry.kind === "credit"
+                          ? `${entry.notes ?? "-"} · 餘額 ${entry.balanceAfter?.toLocaleString()} 元`
+                          : "-"}
+                      </TableCell>
+                      <TableCell className="text-sm">{formatDate(entry.createdAt)}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
